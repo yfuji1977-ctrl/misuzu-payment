@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MISUZU 分割払い試算</title>
+<meta name="format-detection" content="telephone=no">
+<style>
+/* 配色: 墨紺の文字、青緑の操作色、月額だけ橙で強調。レイアウト: 上に入力と選択中の回数、下に回数別の一覧(iPad縦横対応)。 */
+:root{
+  --bg:#f2f5f8; --surface:#ffffff; --ink:#15202e; --muted:#5a687a; --line:#d8dfe8;
+  --accent:#0d6b66; --accent-soft:#e3f1f0; --key:#b34a0a; --key-soft:#fdeee0;
+  --display:-apple-system,"SF Pro Text","Helvetica Neue","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  --body:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1621; --surface:#16212f; --ink:#e7edf5; --muted:#9aa8ba; --line:#293749;
+    --accent:#5cc7bd; --accent-soft:#17302f; --key:#ffb277; --key-soft:#352417;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1621; --surface:#16212f; --ink:#e7edf5; --muted:#9aa8ba; --line:#293749;
+  --accent:#5cc7bd; --accent-soft:#17302f; --key:#ffb277; --key-soft:#352417;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:16px}
+header h1{margin:0;font-size:26px;line-height:1.25;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--muted);font-size:15px}
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.work{display:grid;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.inputs{display:grid;gap:16px 24px;grid-template-columns:minmax(0,1fr);align-items:end}
+@media (min-width:640px){.inputs{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+label{display:block;font-size:14px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.money{display:flex;align-items:center;gap:8px;border:2px solid var(--accent);border-radius:8px;padding:0 12px;background:var(--surface)}
+.money span{font-family:var(--display);font-size:24px;font-weight:600;color:var(--muted)}
+.money input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-family:var(--display);font-variant-numeric:tabular-nums;font-size:34px;font-weight:700;padding:8px 0;outline:none}
+.money:focus-within{box-shadow:0 0 0 3px var(--accent-soft)}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button.chip{font:inherit;font-size:15px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid transparent;border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button.chip:hover{border-color:var(--accent)}
+select{font:inherit;font-size:17px;width:100%;min-height:48px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pick{display:grid;gap:12px 24px;grid-template-columns:minmax(0,1fr);border-left:6px solid var(--key)}
+@media (min-width:640px){.pick{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}}
+.pick .n{font-family:var(--display);font-size:20px;font-weight:700}
+.pick .main{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.pick .main small{font-size:15px;color:var(--muted);font-weight:700}
+.pick .big{font-family:var(--display);font-variant-numeric:tabular-nums;font-size:44px;font-weight:700;color:var(--key);line-height:1.1}
+.pick .times{font-size:20px;font-weight:700}
+.pick .first{font-size:17px;margin-top:2px}
+.pick dl{margin:0;display:grid;grid-template-columns:auto auto;gap:2px 16px;font-size:14px;color:var(--muted)}
+.pick dd{margin:0;text-align:right;color:var(--ink)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:660px;font-size:16px}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;font-weight:700;color:var(--muted);background:var(--bg);position:static}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--accent-soft)}
+tbody tr[aria-selected="true"]{background:var(--key-soft);box-shadow:inset 4px 0 0 var(--key)}
+tbody tr:last-child td{border-bottom:0}
+td.k{font-family:var(--display);font-weight:700;font-size:18px;color:var(--key)}
+td.rate,td.rest{color:var(--muted)}
+td.cnt{font-family:var(--display);font-weight:700;font-size:18px}
+td.na{color:var(--muted)}
+.notes{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){tbody tr{transition:background .12s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>分割払い試算</h1>
+    <p>MISUZU　イベント・催事専用</p>
+  </header>
+
+  <div class="layout">
+    <section class="work">
+      <div class="panel inputs">
+        <div>
+          <label for="principal">元金（購入金額）</label>
+          <div class="money"><span>¥</span><input id="principal" type="text" inputmode="numeric" autocomplete="off" value="300,000" aria-describedby="range"></div>
+          <div class="steps">
+            <button type="button" class="chip" data-add="-10000">−1万円</button>
+            <button type="button" class="chip" data-add="10000">＋1万円</button>
+            <button type="button" class="chip" data-add="100000">＋10万円</button>
+            <button type="button" class="chip" data-set="0">クリア</button>
+          </div>
+        </div>
+        <div>
+          <label for="unit">月額の端数単位</label>
+          <select id="unit">
+            <option value="100" selected>100円単位で切捨て</option>
+            <option value="10">10円単位で切捨て</option>
+            <option value="1">1円単位（端数なし）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel pick" id="pick" aria-live="polite"></div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th scope="col">支払回数</th><th scope="col">会員率（アドオン）</th><th scope="col">分割払手数料</th><th scope="col">合計</th><th scope="col">初回</th><th scope="col">2回目以降</th><th scope="col">残り回数</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <ul class="notes" id="notes">
+    <li>表示金額は概算です。実際のお支払額は審査結果・ご契約内容により異なります。審査の結果によりご利用いただけない場合があります。</li>
+    <li id="rule"></li>
+  </ul>
+</div>
+
+<script>
+(function(){
+  // 会員率（アドオン）は 1/10000 %単位の整数で保持する。2.5000% = 25000
+  var RATES=[[3,25000],[6,29000],[10,35000],[12,38000],[15,45000],[18,54000],[20,60000],[24,72000],[30,90000],[36,108000],[42,126000],[48,144000],[54,162000],[60,180000],
+             [66,198000],[72,216000],[78,234000],[84,252000],[90,270000],[96,288000],[100,300000],[102,306000],[108,324000],[114,342000],[120,360000]];
+  var MAX=9999999;
+  var selected=12;
+
+  var $=function(id){return document.getElementById(id)};
+  var yen=function(v){return "¥"+v.toLocaleString("ja-JP")};
+  var pct=function(r){return (r/10000).toFixed(4).replace(/0+$/,"").replace(/\.$/,".0")+"%"};
+
+  function principal(){
+    var d=$("principal").value.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}).replace(/[^0-9]/g,"");
+    var v=d?parseInt(d,10):0;
+    return Math.min(v,MAX);
+  }
+  function calc(p,n,r,unit){
+    var fee=Math.floor(p*r/1000000);
+    var total=p+fee;
+    var monthly=Math.floor(Math.floor(total/n)/unit)*unit;
+    var ok=p>0&&monthly>0;
+    return {n:n,r:r,fee:fee,total:total,monthly:monthly,first:total-monthly*(n-1),rest:n-1,ok:ok};
+  }
+
+  function render(){
+    var p=principal(), unit=parseInt($("unit").value,10)||100;
+    var list=RATES.map(function(x){return calc(p,x[0],x[1],unit)});
+    var html="";
+    list.forEach(function(c){
+      var sel=c.n===selected?' aria-selected="true"':' aria-selected="false"';
+      var dash='<td class="num na">—</td>';
+      html+='<tr tabindex="0" data-n="'+c.n+'"'+sel+'>'
+        +'<td class="cnt">'+c.n+'回</td>'
+        +'<td class="num rate">'+pct(c.r)+'</td>'
+        +'<td class="num">'+(p>0?yen(c.fee):"—")+'</td>'
+        +'<td class="num">'+(p>0?yen(c.total):"—")+'</td>'
+        +(c.ok?'<td class="num">'+yen(c.first)+'</td><td class="num k">'+yen(c.monthly)+'</td><td class="num rest">'+c.rest+'回</td>':dash+dash+dash)
+        +'</tr>';
+    });
+    $("rows").innerHTML=html;
+
+    var cur=list.filter(function(c){return c.n===selected})[0]||list[3];
+    var pick=$("pick");
+    if(p<=0){
+      pick.innerHTML='<div class="empty" style="grid-column:1/-1">元金を入力すると、回数ごとの月額が表示されます。</div>';
+    }else if(!cur.ok){
+      pick.innerHTML='<div class="n">'+cur.n+'回払い</div><div class="main" style="grid-column:2/-1"><small>この元金では'+unit+'円単位の月額になりません。端数単位を小さくするか、回数を減らしてください。</small></div>';
+    }else{
+      pick.innerHTML=
+        '<div class="n">'+cur.n+'回払い</div>'
+        +'<div><div class="main"><small>2回目以降</small><span class="big">'+yen(cur.monthly)+'</span><span class="times">× '+cur.rest+'回</span></div>'
+        +'<div class="first"><small style="color:var(--muted);font-weight:700">初回</small> <b class="num">'+yen(cur.first)+'</b></div></div>'
+        +'<dl><dt>元金</dt><dd class="num">'+yen(p)+'</dd><dt>分割払手数料（'+pct(cur.r)+'）</dt><dd class="num">'+yen(cur.fee)+'</dd><dt>合計</dt><dd class="num">'+yen(cur.total)+'</dd></dl>';
+    }
+    $("rule").textContent="分割払手数料＝元金×会員率（アドオン）、1円未満切捨て。月額＝合計÷回数を"+(unit===1?"1円単位":unit+"円単位")+"で切捨て、端数は初回に含めます。";
+  }
+
+  function setPrincipal(v){
+    v=Math.max(0,Math.min(MAX,v));
+    $("principal").value=v?v.toLocaleString("ja-JP"):"";
+    render();
+  }
+
+  $("principal").addEventListener("input",render);
+  $("principal").addEventListener("blur",function(){setPrincipal(principal())});
+  $("unit").addEventListener("change",render);
+  document.querySelector(".steps").addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    if(b.hasAttribute("data-set"))setPrincipal(parseInt(b.getAttribute("data-set"),10));
+    else setPrincipal(principal()+parseInt(b.getAttribute("data-add"),10));
+  });
+  function choose(tr){
+    if(!tr||!tr.getAttribute("data-n"))return;
+    selected=parseInt(tr.getAttribute("data-n"),10);render();
+    var again=document.querySelector('tr[data-n="'+selected+'"]');if(again&&document.activeElement===document.body)again.focus();
+  }
+  $("rows").addEventListener("click",function(e){choose(e.target.closest("tr"))});
+  $("rows").addEventListener("keydown",function(e){
+    if(e.key==="Enter"||e.key===" "){e.preventDefault();var tr=e.target.closest("tr");choose(tr);var n=tr&&document.querySelector('tr[data-n="'+tr.getAttribute("data-n")+'"]');if(n)n.focus()}
+  });
+
+
+  render();
+})();
+</script>
+</body>
+</html>
